@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>รายการรถที่ย้ายมาจาก C0</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- html2canvas for image generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Inter font from Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Use Sarabun font for Thai language and Inter as a fallback */
+        body {
+            font-family: 'Sarabun', 'Inter', sans-serif;
+        }
+        /* Custom styles for number input to hide arrows */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+        /* Style for separating daily entries in the table */
+        .day-start-row td { border-top: 2px solid #a0aec0 !important; }
+        
+        /* Style for the MODEL column */
+        .model-cell {
+            width: 200px; /* Increased from 120px */
+            max-width: 200px; /* Increased from 120px */
+        }
+
+        /* Style for the remarks column */
+        .remarks-cell {
+            white-space: pre-wrap;
+            word-break: break-word;
+            min-width: 400px; /* Increased minimum width */
+            max-width: 550px; /* Increased max-width for longer text */
+        }
+        [contenteditable]:focus {
+            outline: none;
+            box-shadow: 0 0 0 2px #60a5fa;
+            border-radius: 4px;
+        }
+
+        /* Custom styles for table cells */
+        .text-cell {
+            color: #1e40af; /* dark blue */
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+        .numeric-cell span[contenteditable] {
+            font-size: 1.25rem;
+        }
+        .numeric-cell span.no-value {
+            color: #d1d5db; /* gray-300 */
+            font-weight: 400; /* normal weight */
+        }
+        .numeric-cell span.has-value {
+            color: #000000; /* black */
+            font-weight: 700; /* bolder */
+        }
+
+
+        /* --- Styles for the generated image --- */
+        #image-capture-container {
+            position: absolute;
+            left: -9999px; /* Position off-screen */
+            top: 0;
+            width: 1100px; /* Increased width to prevent remarks column clipping */
+            background-color: #ffffff; /* White background for a clean look */
+            padding: 2.5rem;
+            font-family: 'Sarabun', 'Inter', sans-serif;
+            border: 1px solid #e2e8f0;
+        }
+        /* Style adjustments for elements inside the capture container */
+        #image-capture-container h1 { font-size: 1.875rem; }
+        #image-capture-container p { font-size: 1rem; }
+        #image-capture-container .remarks-cell {
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        #image-capture-container #summary-cards {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-top: 1.5rem;
+        }
+        #image-capture-container #summary-cards > div {
+            flex: 1 1 150px;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+            border: 1px solid #e2e8f0;
+            padding: 1rem;
+        }
+        #image-capture-container .card-content-wrapper {
+            text-align: center;
+        }
+        #image-capture-container .card-title {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+        #image-capture-container .card-value {
+            font-size: 2.25rem; /* 36px */
+            font-weight: 700;
+            line-height: 1.2;
+        }
+        #image-capture-container .card-unit {
+            font-size: 1rem;
+            margin-left: 0.25rem;
+        }
+        #image-capture-container table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1.5rem;
+            font-size: 14px;
+        }
+        #image-capture-container th, 
+        #image-capture-container td {
+            border: 1px solid #cbd5e0;
+            padding: 8px 10px;
+            text-align: left;
+            vertical-align: top;
+        }
+        #image-capture-container thead {
+            background-color: #F1F5F9; /* Changed to light gray */
+            color: #1E293B;      /* Changed to dark text */
+            font-weight: 600;
+        }
+        #image-capture-container tbody tr:nth-child(even) {
+            background-color: #f8fafc;
+        }
+        #image-capture-container tfoot {
+            background-color: #f1f5f9;
+            font-weight: 700;
+            color: #1e293b;
+            border-top: 2px solid #94a3b8;
+        }
+        #image-capture-container .text-center { text-align: center; }
+        #image-capture-container .text-right { text-align: right; }
+        
+        /* Centered and styled summary box for the image */
+        #image-capture-container #monthly-summary-box {
+            margin: 1.5rem auto; /* Center the box horizontally */
+            padding: 1.5rem;
+            border: 1px solid #e2e8f0;
+            background-color: #f8fafc;
+            border-radius: 0.75rem;
+            width: fit-content; /* Size to content */
+        }
+        #image-capture-container #monthly-summary-box h4 {
+            text-align: center;
+            margin-bottom: 1rem;
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+        /* This is the container of all the summary lines, now using Grid */
+        #image-capture-container #monthly-summary-box > div {
+            display: grid;
+            grid-template-columns: auto auto; /* Two columns, sized by content */
+            gap: 0.5rem 2rem; /* Row gap and Column gap */
+            justify-items: start;
+        }
+        /* Override flex properties from the original element */
+        #image-capture-container #monthly-summary-box .flex {
+            display: contents; /* Make the flex container disappear and its children become grid items */
+        }
+        #image-capture-container #monthly-summary-box p {
+            font-size: 1.1rem;
+            text-align: left;
+            margin: 0;
+        }
+        #image-capture-container #monthly-summary-box p.font-bold {
+            font-weight: 700;
+            text-align: right;
+            justify-self: end;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen p-4 sm:p-6 md:p-8">
+    <div class="max-w-7xl mx-auto relative">
+        <!-- Status Display -->
+        <div id="status-container" class="absolute top-0 right-0 text-right text-xs text-gray-600 p-4">
+            <div class="flex items-center justify-end gap-2">
+                <span id="connection-status-text">กำลังตรวจสอบ...</span>
+                <span id="connection-status-dot" class="w-3 h-3 rounded-full bg-gray-400 animate-pulse"></span>
+            </div>
+            <p id="current-datetime" class="mt-1"></p>
+        </div>
+
+        <main>
+            <!-- Edit Data Content -->
+            <div>
+                <header class="mb-8" id="main-header">
+                    <h1 class="text-3xl font-bold text-gray-800">รายการรถที่ย้ายมาจาก C0</h1>
+                    <p class="text-gray-500 mt-1">บริษัท 2PS SERVICE จำกัด</p>
+                </header>
+
+                 <!-- Summary Cards for EDIT DATA Tab -->
+                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 mb-8" id="summary-cards">
+                    <!-- Card 1: Total -->
+                    <div class="bg-gradient-to-br from-blue-500 to-indigo-600 text-white p-6 rounded-xl shadow-lg flex flex-col justify-center items-center">
+                        <h2 class="text-lg font-semibold text-blue-100">รวมทั้งหมด</h2>
+                        <div class="flex items-baseline justify-center gap-3 mt-2">
+                            <p id="total-cars" class="text-4xl font-bold">0</p>
+                            <span class="text-xl font-semibold text-blue-100">คัน</span>
+                        </div>
+                    </div>
+                    <!-- Card 2: SEAL -->
+                    <div class="bg-green-100 p-6 rounded-xl shadow-md">
+                        <h2 class="text-lg font-semibold text-gray-700">SEAL</h2>
+                        <div class="mt-4">
+                            <label for="seal-count" class="block text-sm font-medium text-gray-500 mb-1">จำนวนรถ</label>
+                            <div class="flex items-baseline gap-2">
+                                <input type="text" inputmode="numeric" id="seal-count" name="seal-count" class="car-input w-full px-4 py-2 text-2xl font-bold text-gray-800 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="0">
+                                <span class="text-gray-600 font-medium">คัน</span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Card 3: SEALION 7 -->
+                    <div class="bg-sky-100 p-6 rounded-xl shadow-md">
+                        <h2 class="text-lg font-semibold text-gray-700">SEALION 7</h2>
+                        <div class="mt-4">
+                            <label for="sealion-count" class="block text-sm font-medium text-gray-500 mb-1">จำนวนรถ</label>
+                            <div class="flex items-baseline gap-2">
+                                <input type="text" inputmode="numeric" id="sealion-count" name="sealion-count" class="car-input w-full px-4 py-2 text-2xl font-bold text-gray-800 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="0">
+                                <span class="text-gray-600 font-medium">คัน</span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Card 4: D9 -->
+                    <div class="bg-amber-100 p-6 rounded-xl shadow-md">
+                        <h2 class="text-lg font-semibold text-gray-700">D9</h2>
+                        <div class="mt-4">
+                            <label for="d9-count" class="block text-sm font-medium text-gray-500 mb-1">จำนวนรถ</label>
+                            <div class="flex items-baseline gap-2">
+                                <input type="text" inputmode="numeric" id="d9-count" name="d9-count" class="car-input w-full px-4 py-2 text-2xl font-bold text-gray-800 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="0">
+                                <span class="text-gray-600 font-medium">คัน</span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Card 5: M6 -->
+                    <div class="bg-violet-100 p-6 rounded-xl shadow-md">
+                        <h2 class="text-lg font-semibold text-gray-700">M6</h2>
+                        <div class="mt-4">
+                            <label for="m6-count" class="block text-sm font-medium text-gray-500 mb-1">จำนวนรถ</label>
+                            <div class="flex items-baseline gap-2">
+                                <input type="text" inputmode="numeric" id="m6-count" name="m6-count" class="car-input w-full px-4 py-2 text-2xl font-bold text-gray-800 border-2 border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="0">
+                                <span class="text-gray-600 font-medium">คัน</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Data Table -->
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-4">
+                        <div class="flex flex-wrap items-center gap-4">
+                            <h3 class="text-xl font-semibold text-gray-800">รายละเอียดการดำเนินงาน</h3>
+                            <input type="month" id="month-year-selector" class="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                             <button id="send-to-line-btn" class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-green-500 rounded-lg hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-line" viewBox="0 0 16 16">
+                                    <path d="M8 0c4.411 0 8 2.912 8 6.492 0 1.433-.555 2.723-1.715 3.994-1.23 1.356-2.875 2.542-4.82 3.45-1.423.665-2.76 1.04-3.464 1.04-.88 0-2.213-.375-3.64-1.04-1.945-.908-3.59-2.094-4.82-3.45C.555 9.215 0 7.925 0 6.492 0 2.912 3.59 0 8 0zM5.022 7.686H3.447V9.71h1.575v-2.024zm1.883 0H5.33V9.71h1.575v-2.024zm3.633 0h1.575v2.024H8.963V7.686zm-1.883 0H8.655V9.71h1.575v-2.024zM12.553 7.686h-1.57V9.71h1.57v-2.024zM4.942 5.042h-1.57v1.883h1.57V5.042zm3.633 0h1.575v1.883H8.575V5.042z"/>
+                                </svg>
+                                ส่ง LINE
+                            </button>
+                        </div>
+                        <!-- Monthly Summary Box -->
+                        <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 self-start sm:self-center" id="monthly-summary-box">
+                            <h4 id="summary-month-title" class="text-md font-semibold text-gray-700 mb-3 text-center">สรุปยอดรวมเดือน</h4>
+                            <div class="space-y-2 text-sm">
+                                <div class="flex justify-between items-baseline gap-4">
+                                    <p class="text-gray-600">Treatment</p>
+                                    <p id="summary-header-treatment" class="font-bold text-base text-blue-600 whitespace-nowrap">0 U.</p>
+                                </div>
+                                <div class="flex justify-between items-baseline gap-4">
+                                    <p class="text-gray-600">เปลี่ยนล้อ</p>
+                                    <p id="summary-header-wheels" class="font-bold text-base text-blue-600 whitespace-nowrap">0 U.</p>
+                                </div>
+                                <div class="flex justify-between items-baseline gap-4">
+                                    <p class="text-gray-600">ขัดสนิม</p>
+                                    <p id="summary-header-rust" class="font-bold text-base text-blue-600 whitespace-nowrap">0 U.</p>
+                                </div>
+                                <div class="flex justify-between items-baseline gap-4">
+                                    <p class="text-gray-600">WFS</p>
+                                    <p id="summary-header-wfs" class="font-bold text-base text-blue-600 whitespace-nowrap">0 U.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200" id="main-table">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">วันที่</th>
+                                    <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider model-cell">MODEL</th>
+                                    <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Treatment</th>
+                                    <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">เปลี่ยนล้อ</th>
+                                    <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">ขัดสนิม</th>
+                                    <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">WFS</th>
+                                    <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">พนักงาน</th>
+                                    <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">โอที (ชม.)</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">หมายเหตุ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="data-table-body" class="bg-white divide-y divide-gray-200">
+                                <!-- Table rows will be generated by JavaScript -->
+                            </tbody>
+                            <tfoot class="bg-gray-100 font-bold border-t-2 border-gray-300">
+                                <tr id="summary-row">
+                                    <td colspan="2" class="px-6 py-3 text-right text-sm text-gray-800 uppercase">รวม</td>
+                                    <td id="total-treatment" class="px-6 py-3 text-center text-sm text-gray-800">0</td>
+                                    <td id="total-wheels" class="px-6 py-3 text-center text-sm text-gray-800">0</td>
+                                    <td id="total-rust" class="px-6 py-3 text-center text-sm text-gray-800">0</td>
+                                    <td id="total-wfs" class="px-6 py-3 text-center text-sm text-gray-800">0</td>
+                                    <td id="total-staff" class="px-6 py-3 text-center text-sm text-gray-800">0</td>
+                                    <td colspan="2" class="px-6 py-3"></td> <!-- Empty cells for remaining columns -->
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Container for generating the image -->
+    <div id="image-capture-container"></div>
+    
+    <!-- Modal for Image Preview -->
+    <div id="image-preview-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl p-6 max-w-4xl w-full max-h-full overflow-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-semibold text-gray-800">สรุปรายงาน</h3>
+                <button id="close-modal-btn" class="text-gray-500 hover:text-gray-800 text-3xl leading-none">&times;</button>
+            </div>
+            <div id="image-preview-content" class="text-center">
+                <!-- Image will be inserted here -->
+            </div>
+             <div class="mt-6 flex justify-end gap-4">
+                <a id="download-image-btn" class="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600" download="summary.png">ดาวน์โหลดรูปภาพ</a>
+                <button id="close-modal-btn-2" class="px-4 py-2 bg-gray-300 text-gray-800 rounded-lg hover:bg-gray-400">ปิด</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        // Import the functions you need from the SDKs you need
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyAuzZhZnTiabdXMZNxf4C4_DiXSm9HuF5Y",
+            authDomain: "psservicec0.firebaseapp.com",
+            databaseURL: "https://psservicec0-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "psservicec0",
+            storageBucket: "psservicec0.appspot.com",
+            messagingSenderId: "778978088051",
+            appId: "1:778978088051:web:b8f9628872b4c2b1c94606"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const database = getDatabase(app);
+
+        document.addEventListener('DOMContentLoaded', () => {
+            let monthlyReportData = {}; // To store card data like {"2025-10": {seal: 1, ...}}
+            let tableData = {}; // To store table data like {"2025-10-01": {"SEAL": {wheels: 5, ...}}}
+
+            const thaiMonths = [
+                "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
+                "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"
+            ];
+
+            // --- HELPER FUNCTION ---
+            const formatNumberWithCommas = (number) => {
+                const num = parseInt(number, 10);
+                if (isNaN(num)) return '0';
+                return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+            };
+
+            // --- UI ELEMENTS ---
+            const monthYearSelector = document.getElementById('month-year-selector');
+            const sealCountInput = document.getElementById('seal-count');
+            const sealionCountInput = document.getElementById('sealion-count');
+            const d9CountInput = document.getElementById('d9-count');
+            const m6CountInput = document.getElementById('m6-count');
+            const totalCarsElement = document.getElementById('total-cars');
+            const carInputs = document.querySelectorAll('.car-input');
+            const tableBody = document.getElementById('data-table-body');
+            const connectionStatusText = document.getElementById('connection-status-text');
+            const connectionStatusDot = document.getElementById('connection-status-dot');
+            const currentDatetime = document.getElementById('current-datetime');
+            const sendToLineBtn = document.getElementById('send-to-line-btn');
+            const modal = document.getElementById('image-preview-modal');
+
+
+            // --- DATE, TIME, AND CONNECTION STATUS ---
+            const updateDateTime = () => {
+                const now = new Date();
+                const options = {
+                    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+                    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+                };
+                currentDatetime.textContent = now.toLocaleString('th-TH-u-ca-buddhist', options);
+            };
+
+            const connectedRef = ref(database, ".info/connected");
+            onValue(connectedRef, (snap) => {
+              if (snap.val() === true) {
+                connectionStatusText.textContent = "เชื่อมต่อแล้ว";
+                connectionStatusDot.classList.remove('bg-gray-400', 'bg-red-500', 'animate-pulse');
+                connectionStatusDot.classList.add('bg-green-500');
+              } else {
+                connectionStatusText.textContent = "ไม่ได้เชื่อมต่อ";
+                connectionStatusDot.classList.remove('bg-gray-400', 'bg-green-500');
+                connectionStatusDot.classList.add('bg-red-500', 'animate-pulse');
+              }
+            });
+
+
+            // --- CARD DATA HANDLING ---
+            const getSelectedDateKey = () => monthYearSelector.value || '';
+
+            const saveCardData = () => {
+                const key = getSelectedDateKey();
+                if (!key) return;
+                const dataToSave = {
+                    seal: sealCountInput.value.replace(/,/g, '') || '0',
+                    sealion: sealionCountInput.value.replace(/,/g, '') || '0',
+                    d9: d9CountInput.value.replace(/,/g, '') || '0',
+                    m6: m6CountInput.value.replace(/,/g, '') || '0'
+                };
+                set(ref(database, `monthlyReports/${key}`), dataToSave);
+            };
+
+            const loadCardData = () => {
+                const key = getSelectedDateKey();
+                const data = monthlyReportData[key] || { seal: '0', sealion: '0', d9: '0', m6: '0' };
+                
+                const formatAndSet = (inputEl, value) => {
+                    const num = parseInt(value || '0', 10);
+                    inputEl.value = !isNaN(num) ? formatNumberWithCommas(num) : '';
+                };
+
+                formatAndSet(sealCountInput, data.seal);
+                formatAndSet(sealionCountInput, data.sealion);
+                formatAndSet(d9CountInput, data.d9);
+                formatAndSet(m6CountInput, data.m6);
+
+                updateTotal();
+            };
+            
+            // --- CAR COUNT CALCULATION ---
+            const updateTotal = () => {
+                let total = 0;
+                carInputs.forEach(input => {
+                    total += parseInt(input.value.replace(/,/g, '')) || 0;
+                });
+                totalCarsElement.textContent = formatNumberWithCommas(total);
+            };
+
+            carInputs.forEach(input => {
+                input.addEventListener('focus', (e) => { e.target.value = e.target.value.replace(/,/g, ''); });
+                input.addEventListener('blur', (e) => {
+                    const value = e.target.value;
+                    const num = parseInt(value, 10);
+                    e.target.value = !isNaN(num) ? formatNumberWithCommas(num) : '';
+                    saveCardData();
+                    updateTotal();
+                });
+                input.addEventListener('input', (e) => {
+                    e.target.value = e.target.value.replace(/\D/g, '');
+                    updateTotal();
+                });
+            });
+
+            // --- DYNAMIC TABLE ---
+            const updateMonthlySummaryHeader = () => {
+                const selectedMonthYear = monthYearSelector.value;
+                if (!selectedMonthYear) return;
+
+                const [, monthStr] = selectedMonthYear.split('-');
+                const monthIndex = parseInt(monthStr, 10) - 1;
+                const monthName = thaiMonths[monthIndex];
+                document.getElementById('summary-month-title').textContent = `สรุปยอดรวมเดือน ${monthName}`;
+
+                const totalTreatment = document.getElementById('total-treatment').textContent;
+                const totalWheels = document.getElementById('total-wheels').textContent;
+                const totalRust = document.getElementById('total-rust').textContent;
+                const totalWfs = document.getElementById('total-wfs').textContent;
+
+                document.getElementById('summary-header-treatment').textContent = `${totalTreatment} U.`;
+                document.getElementById('summary-header-wheels').textContent = `${totalWheels} U.`;
+                document.getElementById('summary-header-rust').textContent = `${totalRust} U.`;
+                document.getElementById('summary-header-wfs').textContent = `${totalWfs} U.`;
+            };
+
+            const updateTableFooter = () => {
+                const rows = tableBody.querySelectorAll('tr');
+                let totalTreatment = 0, totalWheels = 0, totalRust = 0, totalWfs = 0, totalStaff = 0;
+
+                rows.forEach(row => {
+                    const cells = row.querySelectorAll('td');
+                    if (cells.length > 5) { // Adjusted for new column count
+                        const getCellValue = (cell) => cell.querySelector('span[contenteditable]')?.textContent || cell.textContent;
+                        totalTreatment += parseInt(getCellValue(cells[2]).replace(/,/g, '')) || 0;
+                        totalWheels    += parseInt(getCellValue(cells[3]).replace(/,/g, '')) || 0;
+                        totalRust      += parseInt(getCellValue(cells[4]).replace(/,/g, '')) || 0;
+                        totalWfs       += parseInt(getCellValue(cells[5]).replace(/,/g, '')) || 0;
+                        totalStaff     += parseInt(getCellValue(cells[6]).replace(/,/g, '')) || 0;
+                    }
+                });
+                
+                document.getElementById('total-treatment').textContent = formatNumberWithCommas(totalTreatment);
+                document.getElementById('total-wheels').textContent = formatNumberWithCommas(totalWheels);
+                document.getElementById('total-rust').textContent = formatNumberWithCommas(totalRust);
+                document.getElementById('total-wfs').textContent = formatNumberWithCommas(totalWfs);
+                document.getElementById('total-staff').textContent = formatNumberWithCommas(totalStaff);
+                
+                updateMonthlySummaryHeader();
+            };
+
+            const saveRowData = (row) => {
+                const selectedMonthYear = monthYearSelector.value;
+                if (!selectedMonthYear) return;
+
+                const [yearStr, monthStr] = selectedMonthYear.split('-');
+                const cells = row.cells;
+                const dateText = row.dataset.date;
+                if (!dateText) return;
+
+                const day = dateText.split('/')[0];
+                const dataKey = `${yearStr}-${monthStr.padStart(2, '0')}-${day.padStart(2, '0')}`;
+                
+                const rowData = {
+                    model: cells[1].textContent || '-',
+                    treatment: cells[2].querySelector('span').textContent.replace(/,/g, '') || '0',
+                    wheels: cells[3].querySelector('span').textContent.replace(/,/g, '') || '0',
+                    rust: cells[4].querySelector('span').textContent.replace(/,/g, '') || '0',
+                    wfs: cells[5].querySelector('span').textContent.replace(/,/g, '') || '0',
+                    staff: cells[6].querySelector('span').textContent.replace(/,/g, '') || '0',
+                    ot: cells[7].textContent || '-',
+                    remarks: cells[8].textContent || '-'
+                };
+                
+                set(ref(database, `dailyEntries/${dataKey}`), rowData);
+            };
+
+            const formatDate = (day, month, buddhistYear) => {
+                const dayStr = String(day).padStart(2, '0');
+                const monthStr = String(month + 1).padStart(2, '0');
+                const yearStr = String(buddhistYear).slice(-2);
+                return `${dayStr}/${monthStr}/${yearStr}`;
+            }
+
+            const createRow = (dateStr, data) => {
+                const newRow = document.createElement('tr');
+                newRow.dataset.date = dateStr;
+                newRow.className = 'hover:bg-gray-50 transition day-start-row';
+
+                const rowData = data || { model: '-', treatment: '0', wheels: '0', rust: '0', wfs: '0', staff: '0', ot: '-', remarks: '-'};
+                
+                 const getNumericClass = (value) => (parseInt(value.replace(/,/g, ''), 10) || 0) === 0 ? 'no-value' : 'has-value';
+
+                newRow.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">${dateStr}</td>
+                    <td contenteditable="true" class="px-6 py-4 text-sm font-semibold bg-gray-50 text-cell model-cell text-center">${rowData.model}</td>
+                    <td class="px-6 py-4 text-center numeric-cell"><div class="flex items-center justify-center gap-1"><span contenteditable="true" class="w-full ${getNumericClass(rowData.treatment)}">${formatNumberWithCommas(rowData.treatment)}</span><span class="text-xs text-gray-400">U.</span></div></td>
+                    <td class="px-6 py-4 text-center numeric-cell"><div class="flex items-center justify-center gap-1"><span contenteditable="true" class="w-full ${getNumericClass(rowData.wheels)}">${formatNumberWithCommas(rowData.wheels)}</span><span class="text-xs text-gray-400">U.</span></div></td>
+                    <td class="px-6 py-4 text-center numeric-cell"><div class="flex items-center justify-center gap-1"><span contenteditable="true" class="w-full ${getNumericClass(rowData.rust)}">${formatNumberWithCommas(rowData.rust)}</span><span class="text-xs text-gray-400">U.</span></div></td>
+                    <td class="px-6 py-4 text-center numeric-cell"><div class="flex items-center justify-center gap-1"><span contenteditable="true" class="w-full ${getNumericClass(rowData.wfs)}">${formatNumberWithCommas(rowData.wfs)}</span><span class="text-xs text-gray-400">U.</span></div></td>
+                    <td class="px-6 py-4 text-center numeric-cell"><div class="flex items-center justify-center gap-1"><span contenteditable="true" class="w-full ${getNumericClass(rowData.staff)}">${formatNumberWithCommas(rowData.staff)}</span><span class="text-xs text-gray-400">คน</span></div></td>
+                    <td contenteditable="true" class="px-6 py-4 text-center text-cell">${rowData.ot}</td>
+                    <td contenteditable="true" class="px-6 py-4 remarks-cell text-cell">${rowData.remarks}</td>
+                `;
+                tableBody.appendChild(newRow);
+                return newRow;
+            };
+
+            const populateTableForMonth = () => {
+                tableBody.innerHTML = '';
+                const selectedMonthYear = monthYearSelector.value;
+                if (!selectedMonthYear) return;
+
+                const [yearStr, monthStr] = selectedMonthYear.split('-');
+                const christianYear = parseInt(yearStr, 10);
+                const month = parseInt(monthStr, 10) - 1;
+                const buddhistYear = christianYear + 543;
+                const daysInMonth = new Date(christianYear, month + 1, 0).getDate();
+
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const dayStr = String(day).padStart(2, '0');
+                    const dataKey = `${selectedMonthYear}-${dayStr}`;
+                    const dayData = tableData[dataKey];
+                    const formattedDate = formatDate(day, month, buddhistYear);
+                    
+                    createRow(formattedDate, dayData);
+                }
+                updateTableFooter();
+            };
+
+            // --- IMAGE GENERATION & SHARING ---
+            const generateSummaryImage = async () => {
+                const captureContainer = document.getElementById('image-capture-container');
+                captureContainer.innerHTML = '';
+
+                const timestampElement = document.createElement('p');
+                timestampElement.className = 'text-right text-sm text-gray-600 mb-4';
+                const now = new Date();
+                timestampElement.textContent = `สร้างเมื่อ: ${now.toLocaleString('th-TH-u-ca-buddhist', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
+
+                const headerClone = document.getElementById('main-header').cloneNode(true);
+                const cardsClone = document.getElementById('summary-cards').cloneNode(true);
+                const summaryBoxClone = document.getElementById('monthly-summary-box').cloneNode(true);
+                const tableClone = document.getElementById('main-table').cloneNode(true);
+
+                cardsClone.querySelectorAll('.bg-green-100, .bg-sky-100, .bg-amber-100, .bg-violet-100').forEach(card => {
+                    const title = card.querySelector('h2').textContent;
+                    const value = card.querySelector('input').value || '0';
+                    card.innerHTML = `<div class="card-content-wrapper"><h2 class="card-title">${title}</h2><div><span class="card-value">${value}</span><span class="card-unit">คัน</span></div></div>`;
+                });
+                const totalCarsCard = cardsClone.querySelector('.from-blue-500');
+                if (totalCarsCard) {
+                    const title = totalCarsCard.querySelector('h2').textContent;
+                    const value = document.getElementById('total-cars').textContent;
+                    totalCarsCard.innerHTML = `<div class="card-content-wrapper"><h2 class="card-title">${title}</h2><div><span class="card-value">${value}</span><span class="card-unit">คัน</span></div></div>`;
+                }
+
+                captureContainer.style.display = 'block';
+                captureContainer.append(headerClone, timestampElement, cardsClone, summaryBoxClone, tableClone);
+
+                sendToLineBtn.disabled = true;
+                sendToLineBtn.textContent = 'กำลังสร้างรูปภาพ...';
+
+                let canvas;
+                try {
+                    canvas = await html2canvas(captureContainer, { scale: 2, useCORS: true });
+                } catch (canvasError) {
+                    console.error('Failed to create canvas:', canvasError);
+                    alert('ไม่สามารถสร้างรูปภาพได้ กรุณาลองใหม่อีกครั้ง');
+                }
+
+                if (!canvas) { 
+                     sendToLineBtn.disabled = false;
+                     sendToLineBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-line" viewBox="0 0 16 16"><path d="M8 0c4.411 0 8 2.912 8 6.492 0 1.433-.555 2.723-1.715 3.994-1.23 1.356-2.875 2.542-4.82 3.45-1.423.665-2.76 1.04-3.64 1.04-.88 0-2.213-.375-3.64-1.04-1.945-.908-3.59-2.094-4.82-3.45C.555 9.215 0 7.925 0 6.492 0 2.912 3.59 0 8 0zM5.022 7.686H3.447V9.71h1.575v-2.024zm1.883 0H5.33V9.71h1.575v-2.024zm3.633 0h1.575v2.024H8.963V7.686zm-1.883 0H8.655V9.71h1.575v-2.024zM12.553 7.686h-1.57V9.71h1.57v-2.024zM4.942 5.042h-1.57v1.883h1.57V5.042zm3.633 0h1.575v1.883H8.575V5.042z"/></svg> ส่ง LINE`;
+                     captureContainer.style.display = 'none';
+                     return;
+                }
+
+                try {
+                    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                    const file = new File([blob], 'summary.png', { type: 'image/png' });
+                    const shareData = {
+                        files: [file],
+                        title: `สรุปรายงาน ${getSelectedDateKey()}`,
+                        text: 'สรุปรายงานประจำเดือนจาก 2PS SERVICE',
+                    };
+
+                    if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+                        await navigator.share(shareData);
+                    } else {
+                        throw new Error("Sharing not supported.");
+                    }
+                } catch (shareError) {
+                    console.log('Sharing failed or not supported, falling back to modal:', shareError.message);
+                    const imageUrl = canvas.toDataURL('image/png');
+                    const imagePreviewContent = document.getElementById('image-preview-content');
+                    imagePreviewContent.innerHTML = `<p class="mb-4 text-sm text-gray-600">เบราว์เซอร์ของคุณไม่รองรับการแชร์โดยตรง กรุณาดาวน์โหลดรูปภาพแล้วส่งในแอปพลิเคชันของคุณ</p><img src="${imageUrl}" alt="สรุปรายงาน" class="max-w-full h-auto border rounded-md">`;
+                    document.getElementById('download-image-btn').href = imageUrl;
+                    document.getElementById('download-image-btn').download = `report-${getSelectedDateKey()}.png`;
+                    modal.classList.remove('hidden');
+                } finally {
+                    captureContainer.style.display = 'none';
+                    sendToLineBtn.disabled = false;
+                    sendToLineBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-line" viewBox="0 0 16 16"><path d="M8 0c4.411 0 8 2.912 8 6.492 0 1.433-.555 2.723-1.715 3.994-1.23 1.356-2.875 2.542-4.82 3.45-1.423.665-2.76 1.04-3.64 1.04-.88 0-2.213-.375-3.64-1.04-1.945-.908-3.59-2.094-4.82-3.45C.555 9.215 0 7.925 0 6.492 0 2.912 3.59 0 8 0zM5.022 7.686H3.447V9.71h1.575v-2.024zm1.883 0H5.33V9.71h1.575v-2.024zm3.633 0h1.575v2.024H8.963V7.686zm-1.883 0H8.655V9.71h1.575v-2.024zM12.553 7.686h-1.57V9.71h1.57v-2.024zM4.942 5.042h-1.57v1.883h1.57V5.042zm3.633 0h1.575v1.883H8.575V5.042z"/></svg> ส่ง LINE`;
+                }
+            };
+
+            // --- INITIALIZATION & EVENT LISTENERS ---
+            const initializeApp = () => {
+                const monthlyReportsRef = ref(database, 'monthlyReports/');
+                onValue(monthlyReportsRef, (snapshot) => {
+                    monthlyReportData = snapshot.val() || {};
+                    loadCardData();
+                });
+
+                const dailyEntriesRef = ref(database, 'dailyEntries/');
+                onValue(dailyEntriesRef, (snapshot) => {
+                    tableData = snapshot.val() || {};
+                    populateTableForMonth();
+                });
+
+                const today = new Date();
+                monthYearSelector.value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+                
+                populateTableForMonth();
+                loadCardData();
+
+                updateDateTime();
+                setInterval(updateDateTime, 1000);
+
+                monthYearSelector.addEventListener('change', () => {
+                    populateTableForMonth();
+                    loadCardData();
+                });
+
+                sendToLineBtn.addEventListener('click', generateSummaryImage);
+                
+                document.getElementById('close-modal-btn').addEventListener('click', () => modal.classList.add('hidden'));
+                document.getElementById('close-modal-btn-2').addEventListener('click', () => modal.classList.add('hidden'));
+                
+                tableBody.addEventListener('focusin', (e) => {
+                    const target = e.target;
+                    if (!target.matches('[contenteditable]')) return;
+                    
+                    const cell = target.closest('td');
+                    const cellIndex = cell.cellIndex;
+
+                    if (cellIndex >= 2 && cellIndex <= 6) { // Numeric columns
+                        if (target.textContent.trim() === '0') target.textContent = '';
+                        target.textContent = target.textContent.replace(/,/g, '');
+                    } else if (cellIndex === 1 || cellIndex >= 7) { // Text columns (Model, OT, Remarks)
+                        if (target.textContent.trim() === '-') target.textContent = '';
+                    }
+                });
+                
+                tableBody.addEventListener('focusout', (e) => {
+                    const target = e.target;
+                    if (!target.matches('[contenteditable]')) return;
+                    
+                    const row = target.closest('tr');
+                    const cell = target.closest('td');
+                    const cellIndex = cell.cellIndex;
+                    
+                    if (cellIndex >= 2 && cellIndex <= 6) { // Numeric formatting
+                         if (target.textContent.trim() === '') {
+                            target.textContent = '0';
+                        } else {
+                            const num = parseInt(target.textContent.replace(/,/g, ''), 10);
+                            target.textContent = !isNaN(num) ? formatNumberWithCommas(num) : '0';
+                        }
+                        const span = target.closest('span');
+                        const numValue = parseInt(target.textContent, 10);
+                        if (numValue === 0) {
+                            span.classList.add('no-value');
+                            span.classList.remove('has-value');
+                        } else {
+                            span.classList.add('has-value');
+                            span.classList.remove('no-value');
+                        }
+
+                    } else if (cellIndex === 1 || cellIndex >= 7) { 
+                        if (target.textContent.trim() === '') {
+                            target.textContent = '-';
+                        }
+                    }
+
+                    updateTableFooter();
+                    saveRowData(row);
+                });
+                
+                tableBody.addEventListener('input', (e) => {
+                    const target = e.target;
+                     if (!target.matches('[contenteditable]')) return;
+
+                    const cellIndex = target.closest('td').cellIndex;
+                    if (cellIndex >= 2 && cellIndex <= 6) { // Numeric columns only
+                        const originalText = target.textContent;
+                        const sanitizedText = originalText.replace(/\D/g, '');
+                        if (originalText !== sanitizedText) {
+                            target.textContent = sanitizedText;
+                            const range = document.createRange();
+                            const sel = window.getSelection();
+                            if (sel.rangeCount > 0) {
+                                const textNode = target.childNodes[0] || target;
+                                if (textNode) {
+                                    range.setStart(textNode, textNode.length);
+                                    range.collapse(true);
+                                    sel.removeAllRanges();
+                                    sel.addRange(range);
+                                }
+                            }
+                        }
+                    }
+                });
+            };
+
+            initializeApp();
+        });
+    </script>
+</body>
+</html>
+
